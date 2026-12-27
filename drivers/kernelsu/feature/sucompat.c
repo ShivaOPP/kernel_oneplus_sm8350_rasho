@@ -36,6 +36,7 @@
 #include "policy/app_profile.h"
 #include "selinux/selinux.h"
 #include "sulog/event.h"
+#include "util.h"
 
 #define SU_PATH "/system/bin/su"
 #define SH_PATH "/system/bin/sh"
@@ -62,19 +63,6 @@ static const struct ksu_feature_handler su_compat_handler = {
 	.get_handler = su_compat_feature_get,
 	.set_handler = su_compat_feature_set,
 };
-
-static void __user *userspace_stack_buffer(const void *d, size_t len)
-{
-	// Stack Pointer must be 16-byte aligned.
-	// We also subtract a safe margin (256 bytes) 
-	// to avoid corrupting local variables or smth
-	unsigned long sp = current_user_stack_pointer();
-	sp = (sp - len - 256) & ~0xFUL; // Align downwards to nearest 16 bytes
-
-	char __user *p = (char __user *)sp;
-
-	return copy_to_user(p, d, len) ? NULL : p;
-}
 
 static char __user *sh_user_path(void)
 {
@@ -170,15 +158,7 @@ static long ksu_handle_execve_sucompat_common(const char __user **filename_user,
 	if (!ksu_is_allow_uid_for_current(current_uid().val))
 		goto do_orig_execve;
 
-	/*
-	 * filename_user is not a user pointer to a pointer here: the syscall
-	 * tracepoint and the kprobe pass &PT_REGS_PARMx(regs), i.e. the address
-	 * of a register slot in the kernel's pt_regs. get_user() would run the
-	 * uaccess access_ok() check against that kernel address, fail, and bail
-	 * out before the su path is ever inspected -- silently disabling
-	 * sucompat while stat/faccessat (which dereference directly) still work.
-	 */
-	addr = untagged_addr((unsigned long)*filename_user);
+	addr = untagged_addr((unsigned long)READ_ONCE(*filename_user));
 	fn = (const char __user *)addr;
 	memset(path, 0, sizeof(path));
 
@@ -199,7 +179,7 @@ static long ksu_handle_execve_sucompat_common(const char __user **filename_user,
 	ksu_compat_sulog('x');
 
     pr_info("sys_execve su found\n");
-	pending_sucompat = ksu_sulog_capture_sucompat(fn, argv_user, GFP_KERNEL);
+	pending_sucompat = ksu_sulog_capture_sucompat(*filename_user, argv_user, GFP_KERNEL);
     *filename_user = ksud_user_path();
 
 	ret = escape_with_root_profile();

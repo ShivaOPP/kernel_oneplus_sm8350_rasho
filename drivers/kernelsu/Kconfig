@@ -175,6 +175,16 @@ config KSU_SUSFS_SUS_MAP
 	  - Effective only on zygote/zygote_next spawned user app process that is marked with TIF_PROC_UMOUNTED
 	    and with (uid % 100000) >= 10000.
 
+config KSU_SUSFS_PRIORITY_UID_FILTER
+	bool "Enable hiding user-defined uids from priority syscalls"
+	depends on KSU_SUSFS
+	default n
+	help
+	  - Allow hiding user-defined uids from getpriority/setpriority/ioprio_get/ioprio_set.
+	  - Effective on all processes with uid >= 10000.
+	  - Disabled by default on 5.4 because kernel/sys.c and block/ioprio.c
+	    syscall hooks are not wired in this tree.
+
 endmenu
 
 endmenu

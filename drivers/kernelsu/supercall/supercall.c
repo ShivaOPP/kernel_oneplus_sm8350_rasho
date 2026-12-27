@@ -182,6 +182,10 @@ static int susfs_dispatch_cmd(unsigned int cmd, void __user **arg)
 		susfs_add_sus_path_loop(arg);
 		return 0;
 	}
+	if (cmd == CMD_SUSFS_SET_SUS_PATH_UID_FILTER) {
+		susfs_set_sus_path_uid_filter(arg);
+		return 0;
+	}
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 	if (cmd == CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS) {
@@ -239,6 +243,12 @@ static int susfs_dispatch_cmd(unsigned int cmd, void __user **arg)
 		return 0;
 	}
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
+	if (cmd == CMD_SUSFS_SET_PRIORITY_UID_FILTER) {
+		susfs_set_priority_uid_filter(arg);
+		return 0;
+	}
+#endif // #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
 	if (cmd == CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING) {
 		susfs_set_avc_log_spoofing(arg);
 		return 0;
